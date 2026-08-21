@@ -1,0 +1,9 @@
+services:
+  snippet-manager:
+    build: .
+    container_name: snippet-manager
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3016:3000"
+    env_file:
+      - .env
