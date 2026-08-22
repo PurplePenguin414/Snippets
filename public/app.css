@@ -41,7 +41,8 @@ body {
 /* ---- Login ---- */
 .login-body { display: flex; align-items: center; justify-content: center; min-height: 100vh; }
 .login-card { background: var(--surface); padding: 2.5rem; border-radius: 12px; box-shadow: var(--shadow); width: 320px; }
-.login-card h1 { margin: 0 0 0.25rem; font-size: 1.3rem; }
+.login-card h1 { margin: 0 0 0.25rem; font-size: 1.3rem; display: flex; align-items: center; gap: 0.5rem; }
+.login-card .header-icon { width: 28px; height: 28px; border-radius: 6px; }
 .subtitle { color: var(--text-muted); margin: 0 0 1.5rem; font-size: 0.9rem; }
 .login-card label { display: block; font-size: 0.85rem; margin-bottom: 0.3rem; color: var(--text-muted); }
 .login-card input {
@@ -60,7 +61,8 @@ body {
   display: flex; justify-content: space-between; align-items: center;
   padding: 1rem 1.5rem; background: var(--surface); border-bottom: 1px solid var(--border);
 }
-.topbar h1 { font-size: 1.2rem; margin: 0; }
+.topbar h1 { font-size: 1.2rem; margin: 0; display: flex; align-items: center; gap: 0.5rem; }
+.header-icon { width: 24px; height: 24px; border-radius: 5px; }
 .topbar-actions { display: flex; gap: 0.5rem; }
 .icon-btn {
   background: none; border: 1px solid var(--border); border-radius: 6px;
