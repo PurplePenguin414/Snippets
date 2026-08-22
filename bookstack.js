@@ -58,10 +58,18 @@ function getTagValue(tags, name) {
 
 async function listSnippets() {
   const data = await bookstackFetch(`/api/pages?filter[book_id]=${SNIPPETS_BOOK_ID}&count=500&sort=name`);
-  // The list endpoint doesn't include tags or full content — fetch each
-  // page's detail. Fine at personal-tool scale; BookStack's own API has no
-  // bulk "list with tags" endpoint.
-  const pages = await Promise.all(data.data.map(p => bookstackFetch(`/api/pages/${p.id}`)));
+
+  // Fetch page details in small batches rather than all at once — firing
+  // hundreds of simultaneous requests can overwhelm BookStack's server and
+  // cause connection timeouts, especially as the book grows.
+  const BATCH_SIZE = 8;
+  const pages = [];
+  for (let i = 0; i < data.data.length; i += BATCH_SIZE) {
+    const batch = data.data.slice(i, i + BATCH_SIZE);
+    const results = await Promise.all(batch.map(p => bookstackFetch(`/api/pages/${p.id}`)));
+    pages.push(...results);
+  }
+
   return pages.map(p => {
     const { description, language, code } = parseMarkdown(p.markdown || '');
     return {
