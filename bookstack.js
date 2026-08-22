@@ -70,6 +70,7 @@ async function listSnippets() {
       category: getTagValue(p.tags, 'Category'),
       language,
       description,
+      code, // full code included so the list view can copy instantly, no extra fetch needed
       code_preview: code.split('\n').slice(0, 2).join('\n')
     };
   });

@@ -110,9 +110,12 @@ function renderSnippets() {
     <div class="snippet-card" data-id="${s.id}">
       <div class="snippet-card-top">
         <span class="snippet-card-title">${escapeHtml(s.title)}</span>
-        <div class="snippet-badges">
-          ${s.category ? `<span class="badge category">${escapeHtml(s.category)}</span>` : ''}
-          ${s.language ? `<span class="badge">${escapeHtml(s.language)}</span>` : ''}
+        <div class="snippet-card-actions">
+          <div class="snippet-badges">
+            ${s.category ? `<span class="badge category">${escapeHtml(s.category)}</span>` : ''}
+            ${s.language ? `<span class="badge">${escapeHtml(s.language)}</span>` : ''}
+          </div>
+          <button type="button" class="copy-icon-btn" data-id="${s.id}" title="Copy to clipboard">📋</button>
         </div>
       </div>
       ${s.code_preview ? `<div class="snippet-preview">${escapeHtml(s.code_preview)}</div>` : ''}
@@ -121,6 +124,19 @@ function renderSnippets() {
 
   listEl.querySelectorAll('.snippet-card').forEach(card => {
     card.addEventListener('click', () => openSnippetModal(card.dataset.id));
+  });
+
+  listEl.querySelectorAll('.copy-icon-btn').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation(); // don't also open the modal
+      const snippet = filtered.find(s => String(s.id) === btn.dataset.id);
+      if (!snippet) return;
+      navigator.clipboard.writeText(snippet.code).then(() => {
+        const original = btn.textContent;
+        btn.textContent = '✅';
+        setTimeout(() => { btn.textContent = original; }, 1200);
+      });
+    });
   });
 }
 
