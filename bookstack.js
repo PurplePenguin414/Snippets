@@ -11,6 +11,35 @@ function isConfigured() {
   return !!(BOOKSTACK_API_URL && BOOKSTACK_TOKEN_ID && BOOKSTACK_TOKEN_SECRET && SNIPPETS_BOOK_ID);
 }
 
+// Server-side cache — fetching ~140+ pages individually from BookStack (its
+// list endpoint doesn't include markdown/tags, so each page needs its own
+// detail request) takes tens of seconds. That's fine once, but not on every
+// page load. Cached in memory, invalidated immediately after any write made
+// through this app, and otherwise expires after a few minutes in case
+// content changes directly in BookStack itself.
+let listCache = null;
+let listCacheAt = 0;
+const CACHE_TTL_MS = 5 * 60 * 1000;
+
+function invalidateCache() {
+  listCache = null;
+}
+
+// Surgical cache updates — a single add/edit/delete shouldn't force a
+// full ~40-second re-fetch of everything else just to reflect one change.
+function upsertInCache(snippet) {
+  if (!listCache) return;
+  const idx = listCache.findIndex(s => s.id === snippet.id);
+  const entry = { ...snippet, code_preview: (snippet.code || '').split('\n').slice(0, 2).join('\n') };
+  if (idx >= 0) listCache[idx] = entry;
+  else listCache.push(entry);
+}
+
+function removeFromCache(id) {
+  if (!listCache) return;
+  listCache = listCache.filter(s => s.id !== Number(id));
+}
+
 async function bookstackFetch(path, options = {}) {
   if (!isConfigured()) {
     throw new Error('BookStack is not configured — set BOOKSTACK_API_URL, BOOKSTACK_TOKEN_ID, BOOKSTACK_TOKEN_SECRET, and BOOKSTACK_SNIPPETS_BOOK_ID in .env');
@@ -56,7 +85,10 @@ function getTagValue(tags, name) {
   return tag ? tag.value : '';
 }
 
-async function listSnippets() {
+async function listSnippets(forceRefresh = false) {
+  const isFresh = listCache && (Date.now() - listCacheAt < CACHE_TTL_MS);
+  if (isFresh && !forceRefresh) return listCache;
+
   const data = await bookstackFetch(`/api/pages?filter[book_id]=${SNIPPETS_BOOK_ID}&count=500&sort=name`);
 
   // Fetch page details in small batches rather than all at once — firing
@@ -70,7 +102,7 @@ async function listSnippets() {
     pages.push(...results);
   }
 
-  return pages.map(p => {
+  const snippets = pages.map(p => {
     const { description, language, code } = parseMarkdown(p.markdown || '');
     return {
       id: p.id,
@@ -82,6 +114,10 @@ async function listSnippets() {
       code_preview: code.split('\n').slice(0, 2).join('\n')
     };
   });
+
+  listCache = snippets;
+  listCacheAt = Date.now();
+  return snippets;
 }
 
 async function getSnippet(id) {
@@ -108,7 +144,9 @@ async function createSnippet({ title, category, language, description, code }) {
       tags: category ? [{ name: 'Category', value: category }] : []
     })
   });
-  return getSnippet(p.id);
+  const snippet = await getSnippet(p.id);
+  upsertInCache(snippet);
+  return snippet;
 }
 
 async function updateSnippet(id, { title, category, language, description, code }) {
@@ -121,11 +159,14 @@ async function updateSnippet(id, { title, category, language, description, code 
       tags: category ? [{ name: 'Category', value: category }] : []
     })
   });
-  return getSnippet(p.id);
+  const snippet = await getSnippet(p.id);
+  upsertInCache(snippet);
+  return snippet;
 }
 
 async function deleteSnippet(id) {
   await bookstackFetch(`/api/pages/${id}`, { method: 'DELETE' });
+  removeFromCache(id);
 }
 
 module.exports = { isConfigured, listSnippets, getSnippet, createSnippet, updateSnippet, deleteSnippet };

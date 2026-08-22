@@ -53,7 +53,7 @@ app.get('/api/status', requireAuth, (req, res) => {
 
 app.get('/api/snippets', requireAuth, async (req, res) => {
   try {
-    const snippets = await bookstack.listSnippets();
+    const snippets = await bookstack.listSnippets(req.query.refresh === 'true');
     res.json(snippets);
   } catch (err) {
     console.error('List snippets error:', err.message);
