@@ -40,7 +40,7 @@ function removeFromCache(id) {
   listCache = listCache.filter(s => s.id !== Number(id));
 }
 
-async function bookstackFetch(path, options = {}) {
+async function bookstackFetch(path, options = {}, retriesLeft = 2) {
   if (!isConfigured()) {
     throw new Error('BookStack is not configured — set BOOKSTACK_API_URL, BOOKSTACK_TOKEN_ID, BOOKSTACK_TOKEN_SECRET, and BOOKSTACK_SNIPPETS_BOOK_ID in .env');
   }
@@ -52,6 +52,16 @@ async function bookstackFetch(path, options = {}) {
       ...(options.headers || {})
     }
   });
+
+  // BookStack's own rate limiter — back off and retry rather than fail
+  // outright, since a bulk list load can plausibly bump into this.
+  if (res.status === 429 && retriesLeft > 0) {
+    const retryAfterHeader = res.headers.get('Retry-After');
+    const waitMs = retryAfterHeader ? parseInt(retryAfterHeader, 10) * 1000 : 3000;
+    await new Promise(resolve => setTimeout(resolve, waitMs));
+    return bookstackFetch(path, options, retriesLeft - 1);
+  }
+
   if (!res.ok) {
     const body = await res.text();
     throw new Error(`BookStack API returned ${res.status}: ${body}`);
@@ -92,14 +102,20 @@ async function listSnippets(forceRefresh = false) {
   const data = await bookstackFetch(`/api/pages?filter[book_id]=${SNIPPETS_BOOK_ID}&count=500&sort=name`);
 
   // Fetch page details in small batches rather than all at once — firing
-  // hundreds of simultaneous requests can overwhelm BookStack's server and
-  // cause connection timeouts, especially as the book grows.
-  const BATCH_SIZE = 8;
+  // hundreds of simultaneous requests can overwhelm BookStack's server
+  // (connection timeouts) or trip its own API rate limiter (429s). A modest
+  // delay between batches trades a bit of speed for reliability — this
+  // only runs once per cache period anyway, not on every page view.
+  const BATCH_SIZE = 5;
+  const BATCH_DELAY_MS = 250;
   const pages = [];
   for (let i = 0; i < data.data.length; i += BATCH_SIZE) {
     const batch = data.data.slice(i, i + BATCH_SIZE);
     const results = await Promise.all(batch.map(p => bookstackFetch(`/api/pages/${p.id}`)));
     pages.push(...results);
+    if (i + BATCH_SIZE < data.data.length) {
+      await new Promise(resolve => setTimeout(resolve, BATCH_DELAY_MS));
+    }
   }
 
   const snippets = pages.map(p => {
