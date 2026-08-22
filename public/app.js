@@ -50,15 +50,24 @@ function bindTopbar() {
 }
 
 // ---- Load & render ----
-async function loadSnippets() {
+async function loadSnippets(forceRefresh = false) {
+  const listEl = document.getElementById('snippetList');
+  const loadingEl = document.getElementById('loadingState');
+  const emptyEl = document.getElementById('emptyState');
+  listEl.innerHTML = '';
+  emptyEl.classList.add('hidden');
+  loadingEl.classList.remove('hidden');
+
   try {
-    const res = await fetch('/api/snippets');
+    const res = await fetch(`/api/snippets${forceRefresh ? '?refresh=true' : ''}`);
     if (!res.ok) throw new Error((await res.json()).error || 'Failed to load snippets');
     allSnippets = await res.json();
+    loadingEl.classList.add('hidden');
     populateFilters();
     renderSnippets();
   } catch (err) {
-    document.getElementById('snippetList').innerHTML = `<div class="empty-state">Error loading snippets: ${escapeHtml(err.message)}</div>`;
+    loadingEl.classList.add('hidden');
+    listEl.innerHTML = `<div class="empty-state">Error loading snippets: ${escapeHtml(err.message)}</div>`;
   }
 }
 
@@ -145,6 +154,7 @@ function bindToolbar() {
   document.getElementById('categoryFilter').addEventListener('change', renderSnippets);
   document.getElementById('languageFilter').addEventListener('change', renderSnippets);
   document.getElementById('addSnippetBtn').addEventListener('click', () => openSnippetModal(null));
+  document.getElementById('refreshBtn').addEventListener('click', () => loadSnippets(true));
 }
 
 // ---- Modal ----

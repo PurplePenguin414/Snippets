@@ -28,9 +28,11 @@
       <select id="languageFilter">
         <option value="">All languages</option>
       </select>
+      <button id="refreshBtn" class="secondary-btn" title="Re-fetch from BookStack (in case something changed there directly)">🔄</button>
       <button id="addSnippetBtn" class="primary-btn">+ Add Snippet</button>
     </div>
 
+    <div id="loadingState" class="empty-state hidden">Loading snippets — this can take a little while the first time…</div>
     <div id="snippetList" class="snippet-list"></div>
     <div id="emptyState" class="empty-state hidden">No snippets yet — add your first one.</div>
   </main>
@@ -82,6 +84,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=2"></script>
+  <script src="app.js?v=3"></script>
 </body>
 </html>
